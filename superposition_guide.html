@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>重ね合わせと干渉 — なぜ H を2回かけると元に戻るのか</title>
+<style>
+  :root { --main:#0f62fe; --pos:#1e9e5a; --neg:#d6336c; }
+  body { font-family:"Segoe UI","Hiragino Sans","Meiryo",sans-serif; margin:0; background:#f4f6fa; color:#222; }
+  main { max-width:860px; margin:0 auto; padding:20px; }
+  h1 { color:var(--main); font-size:1.5rem; }
+  h2 { border-left:6px solid var(--main); padding-left:10px; margin-top:0; font-size:1.2rem; }
+  .card { background:#fff; border-radius:12px; padding:18px 22px; margin:16px 0; box-shadow:0 1px 4px rgba(0,0,0,.08); line-height:1.8; }
+  .ng { background:#fff0f3; border-left:4px solid var(--neg); padding:8px 12px; border-radius:4px; }
+  .ok { background:#eafaf1; border-left:4px solid var(--pos); padding:8px 12px; border-radius:4px; }
+  .pos { color:var(--pos); font-weight:bold; } .neg { color:var(--neg); font-weight:bold; }
+  table { border-collapse:collapse; margin:8px 0; }
+  th, td { border:1px solid #ccd; padding:6px 12px; text-align:center; }
+  th { background:#eef3ff; }
+  code { background:#eef; padding:1px 5px; border-radius:4px; }
+  .btn { padding:6px 14px; margin:3px; border:2px solid var(--main); background:#fff; color:var(--main); border-radius:8px; font-weight:bold; cursor:pointer; font-size:1rem; }
+  .btn.primary { background:var(--main); color:#fff; }
+  .btn.meas { border-color:#888; color:#555; }
+  #seq { min-height:40px; margin:8px 0; font-size:1.1rem; }
+  #seq span { display:inline-block; padding:4px 10px; margin:2px; border-radius:6px; background:var(--main); color:#fff; font-weight:bold; }
+  #seq span.M { background:#888; }
+  .step { display:flex; align-items:center; gap:12px; margin:6px 0; flex-wrap:wrap; }
+  .step .lbl { width:130px; font-size:.9rem; }
+  .amp { display:flex; align-items:center; gap:6px; }
+  .axis { position:relative; width:160px; height:22px; background:#f0f0f0; border-radius:4px; }
+  .axis::after { content:""; position:absolute; left:50%; top:0; bottom:0; border-left:1px solid #999; }
+  .axis .f { position:absolute; top:3px; bottom:3px; border-radius:3px; }
+  .small { font-size:.85rem; color:#666; }
+  svg text { font-family:inherit; }
+</style>
+</head>
+<body>
+<main>
+<h1>重ね合わせと干渉 — なぜ H を2回かけると元に戻るのか</h1>
+<p><a href="quantum_puzzle.html">← 量子回路パズルに戻る</a></p>
+
+<div class="card">
+  <h2>1. よくある誤解：「H = コイントス」</h2>
+  <p>H をかけると 50% ずつになるので、こう考えがちです。</p>
+  <div class="ng">
+    H をかけた瞬間、量子ビットは <b>0 か 1 のどちらかに決まる</b>(どちらかは分からないだけ)。<br>
+    → それにもう一度 H をかけても、0 からも 1 からも 50% ずつに分かれる<br>
+    → 結果はやっぱり 50% / 50%
+  </div>
+  <p>この考え方は <b>電子回路やコイン</b>なら正しいです。でも量子ビットでは<b>実験結果が合いません</b>(実機でも H→H は 100% で 0 になります)。
+  間違っているのは最初の一歩、「H の後は 0 か 1 のどちらかに決まっている」という部分です。</p>
+  <div class="ok">
+    H の後の量子ビットは「0 か 1 のどちらか」ではなく、<b>0 の成分と 1 の成分を両方とも同時に持った1つの状態</b>です。
+    どちらかに決まるのは<b>測定した瞬間</b>だけです。
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. 確率ではなく「振幅」という矢印で考える</h2>
+  <p>量子ビットは各結果(0, 1)ごとに<b>振幅</b>という数を持ちます。振幅は確率と違って<b>マイナスにもなれる</b>のがポイントです。</p>
+  <ul>
+    <li>測定したときの確率 = 振幅の2乗(<span class="pos">+0.707</span> も <span class="neg">−0.707</span> も、2乗すると 0.5 = 50%)</li>
+    <li>符号(+/−)が<b>位相</b>です。測定確率には現れませんが、<b>後で足し合わせるときに効いてきます</b>。</li>
+  </ul>
+  <p>H ゲートのルールはこれだけです(√2 で割る部分は省略して「半分ずつ」と書きます)。</p>
+  <table>
+    <tr><th>入力</th><th>0 へ行く分</th><th>1 へ行く分</th></tr>
+    <tr><td>0</td><td class="pos">+</td><td class="pos">+</td></tr>
+    <tr><td>1</td><td class="pos">+</td><td class="neg">−</td></tr>
+  </table>
+  <p>「1 から 1 へ行く道」だけ<b>符号が反転</b>する、これが H の正体です。</p>
+</div>
+
+<div class="card">
+  <h2>3. H → H を「道」で追いかける</h2>
+  <p>0 から出発して H を2回通ると、最後の 0 / 1 にたどり着く道はそれぞれ2本あります。</p>
+  <svg viewBox="0 0 640 260" width="100%" style="max-width:640px">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#555"/></marker></defs>
+    <g font-size="18" font-weight="bold">
+      <circle cx="60" cy="130" r="26" fill="#eef3ff" stroke="#0f62fe" stroke-width="2"/><text x="52" y="137">0</text>
+      <circle cx="310" cy="60" r="26" fill="#eef3ff" stroke="#0f62fe" stroke-width="2"/><text x="302" y="67">0</text>
+      <circle cx="310" cy="200" r="26" fill="#eef3ff" stroke="#0f62fe" stroke-width="2"/><text x="304" y="207">1</text>
+      <circle cx="570" cy="60" r="26" fill="#eafaf1" stroke="#1e9e5a" stroke-width="3"/><text x="562" y="67">0</text>
+      <circle cx="570" cy="200" r="26" fill="#fff0f3" stroke="#d6336c" stroke-width="3"/><text x="564" y="207">1</text>
+    </g>
+    <g stroke-width="2.5" marker-end="url(#ar)">
+      <line x1="84" y1="120" x2="282" y2="66" stroke="#1e9e5a"/>
+      <line x1="84" y1="140" x2="282" y2="194" stroke="#1e9e5a"/>
+      <line x1="336" y1="60" x2="542" y2="60" stroke="#1e9e5a"/>
+      <line x1="334" y1="72" x2="546" y2="190" stroke="#1e9e5a"/>
+      <line x1="334" y1="188" x2="546" y2="72" stroke="#1e9e5a"/>
+      <line x1="336" y1="200" x2="542" y2="200" stroke="#d6336c"/>
+    </g>
+    <g font-size="15" font-weight="bold">
+      <text x="160" y="82" fill="#1e9e5a">+</text><text x="160" y="190" fill="#1e9e5a">+</text>
+      <text x="430" y="50" fill="#1e9e5a">+</text><text x="400" y="110" fill="#1e9e5a">+</text>
+      <text x="400" y="160" fill="#1e9e5a">+</text><text x="430" y="225" fill="#d6336c">−</text>
+    </g>
+    <text x="150" y="250" font-size="14" fill="#555">1回目の H</text>
+    <text x="410" y="250" font-size="14" fill="#555">2回目の H</text>
+  </svg>
+  <table>
+    <tr><th>最後の結果</th><th>道1</th><th>道2</th><th>合計</th><th>確率</th></tr>
+    <tr><td>0</td><td>0→0→0：<span class="pos">+½</span></td><td>0→1→0：<span class="pos">+½</span></td><td><span class="pos">+1</span>(強め合う)</td><td><b>100%</b></td></tr>
+    <tr><td>1</td><td>0→0→1：<span class="pos">+½</span></td><td>0→1→1：<span class="neg">−½</span></td><td><b>0</b>(打ち消し合う)</td><td><b>0%</b></td></tr>
+  </table>
+  <p>1 にたどり着く2本の道は、符号が逆なので<b>打ち消し合って消えます</b>。これが<b>干渉</b>です。
+  0 への2本は同じ符号なので<b>強め合い</b>、結果は 100% で 0 になります。</p>
+  <div class="ok">
+    コインの考え方では「確率」(0〜1 のプラスの数)を足すので、打ち消し合いが起きません。
+    量子では「振幅」(マイナスにもなる数)を足してから2乗するので、<b>消える結果が生まれます</b>。
+  </div>
+</div>
+
+<div class="card">
+  <h2>4. 身近なたとえ：ノイズキャンセリング</h2>
+  <p>ノイズキャンセリングイヤホンは、騒音と<b>逆向きの波</b>を出して音を消します。音の「大きさ」だけを見ると両方とも音があるのに、
+  <b>向き(位相)が逆</b>だから足すとゼロになります。</p>
+  <p>量子ビットの振幅も同じで、2回目の H の後に「1 への波」が2つ来ますが、片方は <span class="pos">+</span>、もう片方は <span class="neg">−</span> なので消えてしまいます。</p>
+</div>
+
+<div class="card">
+  <h2>5. 途中で「見る」と干渉は消える</h2>
+  <p>あなたの最初のイメージ(H の後に 0 か 1 に決まる)は、実は<b>途中で測定した場合</b>にぴったり当てはまります。</p>
+  <ul>
+    <li>H → <b>測定</b> → H：測定で 0 か 1 に決まってしまい、道が1本ずつになるので打ち消しが起きない → <b>50% / 50%</b></li>
+    <li>H → H(途中で見ない)：両方の道が残ったまま足し合わされる → <b>100% で 0</b></li>
+  </ul>
+  <p>下の実験室で「測定」を挟んだ場合と挟まない場合を比べてみてください。</p>
+</div>
+
+<div class="card">
+  <h2>6. 実験室：振幅を見ながらゲートを通す</h2>
+  <p>ゲートを順に追加すると、各段階の振幅(棒の向き = 符号)と確率が表示されます。
+  <span class="pos">緑 = プラス</span>、<span class="neg">赤 = マイナス</span>。中央の線より右がプラス、左がマイナスです。</p>
+  <div>
+    <button class="btn" data-g="H">H</button>
+    <button class="btn" data-g="X">X</button>
+    <button class="btn" data-g="Z">Z</button>
+    <button class="btn meas" data-g="M">途中で測定</button>
+    <button class="btn primary" id="clear">リセット</button>
+  </div>
+  <p class="small">おすすめ：「H, H」→「H, 測定, H」→「H, Z, H」の順に試してみてください。</p>
+  <div id="seq"></div>
+  <div id="steps"></div>
+</div>
+
+<div class="card">
+  <h2>7. まとめ</h2>
+  <ul>
+    <li>重ね合わせ = 「0 か 1 のどちらか(分からない)」ではなく、<b>0 と 1 の成分を両方持った1つの状態</b>。</li>
+    <li>各成分は<b>振幅</b>を持ち、振幅は<b>マイナス(位相)</b>にもなれる。確率は振幅の2乗。</li>
+    <li>ゲートを通るとき、同じ結果へ向かう道の振幅が<b>足し合わされる</b>。同じ符号なら強め合い、逆なら打ち消し合う(<b>干渉</b>)。</li>
+    <li>途中で測定すると重ね合わせが壊れ、干渉は起きない。だから H→H は元に戻り、H→測定→H は 50% / 50%。</li>
+    <li>Z は 1 の成分の符号だけを反転する。確率は変わらないが干渉の結果が変わるので、H→Z→H は 1 になる(パズルのステージ5)。</li>
+  </ul>
+  <p><a href="quantum_puzzle.html">← 量子回路パズルに戻る</a></p>
+</div>
+</main>
+
+<script>
+const S = Math.SQRT1_2;
+const GATES = { H:[[S,S],[S,-S]], X:[[0,1],[1,0]], Z:[[1,0],[0,-1]] };
+let seq = [];
+
+function bar(a) {
+  const w = Math.abs(a) * 80, color = a >= 0 ? "var(--pos)" : "var(--neg)";
+  const left = a >= 0 ? 80 : 80 - w;
+  return `<div class="axis"><div class="f" style="left:${left}px;width:${w}px;background:${color}"></div></div>`;
+}
+function fmt(a) { return (a >= 0 ? "+" : "−") + Math.abs(a).toFixed(3); }
+
+function render() {
+  document.getElementById("seq").innerHTML = seq.length
+    ? "|0⟩ → " + seq.map(g => `<span class="${g}">${g === "M" ? "測定" : g}</span>`).join(" → ")
+    : '<span class="small" style="background:none;color:#666">ゲートを追加してください</span>';
+  // branches: list of {p, amp:[a0,a1]} — measurement splits into classical branches
+  let branches = [{p:1, amp:[1,0]}];
+  const rows = [row("入力", branches)];
+  for (const g of seq) {
+    if (g === "M") {
+      const nb = [];
+      for (const b of branches) for (const k of [0,1]) {
+        const pk = b.amp[k] ** 2;
+        if (pk > 1e-9) nb.push({p:b.p * pk, amp:k ? [0,1] : [1,0]});
+      }
+      branches = nb;
+      rows.push(row("測定", branches, true));
+    } else {
+      const m = GATES[g];
+      branches = branches.map(b => ({p:b.p, amp:[m[0][0]*b.amp[0] + m[0][1]*b.amp[1], m[1][0]*b.amp[0] + m[1][1]*b.amp[1]]}));
+      rows.push(row(g, branches));
+    }
+  }
+  let p0 = 0;
+  for (const b of branches) p0 += b.p * b.amp[0] ** 2;
+  p0 = Math.min(1, Math.max(0, p0));
+  rows.push(`<p><b>最終的な測定結果：0 が ${(p0*100).toFixed(1)}%、1 が ${((1-p0)*100).toFixed(1)}%</b></p>`);
+  document.getElementById("steps").innerHTML = rows.join("");
+}
+
+function row(label, branches, measured) {
+  const inner = branches.map(b => {
+    const pre = branches.length > 1 ? `<span class="small">${(b.p*100).toFixed(0)}% の世界：</span>` : "";
+    return `<div class="amp">${pre}0: ${bar(b.amp[0])} <code>${fmt(b.amp[0])}</code> &nbsp; 1: ${bar(b.amp[1])} <code>${fmt(b.amp[1])}</code></div>`;
+  }).join("");
+  const note = measured ? '<div class="small">測定で 0 か 1 に確定。重ね合わせが壊れ、以後は別々の世界として進みます(干渉できない)。</div>' : "";
+  return `<div class="step"><div class="lbl"><b>${label === "入力" ? "入力 |0⟩" : label === "測定" ? "測定後" : label + " の後"}</b></div><div>${inner}${note}</div></div>`;
+}
+
+document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { if (seq.length < 6) { seq.push(b.dataset.g); render(); } });
+document.getElementById("clear").onclick = () => { seq = []; render(); };
+render();
+</script>
+</body>
+</html>

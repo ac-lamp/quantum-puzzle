@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>量子回路パズル</title>
+<style>
+  :root { --ink:#1f2933; --bg:#f4f6fb; --main:#1f77b4; --ok:#2e9e5b; --ng:#c0392b; --tgt:#e4572e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI","Yu Gothic UI","Meiryo",sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#16213e; color:#fff; padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:1.3rem; margin:0; }
+  #stageList { display:flex; gap:6px; flex-wrap:wrap; }
+  #stageList button { width:34px; height:34px; border-radius:50%; border:2px solid #fff3; background:#fff1; color:#fff; cursor:pointer; font-weight:bold; }
+  #stageList button.cur { border-color:#ffd166; background:#ffd16633; }
+  #stageList button.clear { background:var(--ok); border-color:var(--ok); }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border-radius:12px; padding:16px 18px; box-shadow:0 1px 4px #0002; margin-bottom:14px; }
+  h2 { margin:0 0 6px; font-size:1.25rem; }
+  .desc { margin:0; line-height:1.7; }
+  .meta { display:flex; gap:18px; flex-wrap:wrap; margin-top:8px; font-size:.95rem; }
+  .meta b { color:var(--main); }
+  code { background:#eef1f5; padding:1px 6px; border-radius:4px; font-family:Consolas,monospace; }
+  #palette { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .gate-btn { min-width:56px; padding:8px 10px; border:2px solid var(--main); background:#fff; color:var(--main); border-radius:8px; font-size:1.05rem; font-weight:bold; cursor:pointer; }
+  .gate-btn.sel { background:var(--main); color:#fff; }
+  .gate-btn:disabled { opacity:.3; cursor:not-allowed; }
+  .gate-btn small { display:block; font-size:.65rem; font-weight:normal; }
+  #board { overflow-x:auto; }
+  table.circ { border-collapse:collapse; }
+  table.circ td { width:58px; height:58px; text-align:center; position:relative; padding:0; }
+  table.circ td.label { width:auto; padding-right:10px; font-family:Consolas,monospace; white-space:nowrap; }
+  td.cell { cursor:pointer; outline:1px dashed #b8c4d4; outline-offset:-3px; }
+  td.cell::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:2px solid #444; }
+  td.cell:hover { background:#eaf2fb; }
+  td.cell.pending { background:#fff4d6; }
+  .g { position:relative; z-index:2; display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:6px; background:#fff; border:2px solid var(--main); color:var(--main); font-weight:bold; font-size:1.1rem; }
+  .g.X { border-color:#2e9e5b; color:#2e9e5b; }
+  .g.Z { border-color:#8e44ad; color:#8e44ad; }
+  .ctrl { position:relative; z-index:2; display:inline-block; width:16px; height:16px; border-radius:50%; background:var(--tgt); }
+  .targ { position:relative; z-index:2; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; border:3px solid var(--tgt); background:#fff; color:var(--tgt); font-size:1.5rem; line-height:1; }
+  .vline { position:absolute; left:50%; width:3px; margin-left:-1.5px; background:var(--tgt); z-index:1; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  .row > .card { flex:1 1 300px; }
+  .bar-row { display:flex; align-items:center; gap:8px; margin:3px 0; font-family:Consolas,monospace; }
+  .bar-row .k { width:40px; }
+  .bar-track { flex:1; height:18px; background:#eef1f5; border-radius:4px; position:relative; overflow:hidden; }
+  .bar-fill { position:absolute; left:0; top:0; bottom:0; background:var(--main); transition:width .25s; }
+  .bar-fill.tgt { background:var(--tgt); }
+  .bar-row .v { width:58px; text-align:right; font-size:.9rem; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .btn { padding:8px 16px; border-radius:8px; border:0; cursor:pointer; font-size:.95rem; background:#e3e8ef; }
+  .btn.primary { background:var(--main); color:#fff; }
+  #msg { margin-top:10px; padding:10px 14px; border-radius:8px; display:none; line-height:1.7; }
+  #msg.ok { display:block; background:#eafaf1; border-left:6px solid var(--ok); }
+  #msg.ng { display:block; background:#fdeeee; border-left:6px solid var(--ng); }
+  #msg.info { display:block; background:#fff8e6; border-left:6px solid #f0a500; }
+  .small { font-size:.85rem; color:#52606d; }
+  details { margin-top:8px; }
+  .term { border-bottom:1px dashed var(--main); color:var(--main); cursor:pointer; }
+  .term-note { margin:6px 0; padding:8px 12px; background:#eef5ff; border-left:4px solid var(--main); border-radius:4px; font-size:.92rem; line-height:1.6; }
+  #glossary dt { font-weight:bold; margin-top:10px; color:var(--main); }
+  #glossary dd { margin:2px 0 0 1em; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚛ 量子回路パズル</h1>
+  <div id="stageList"></div>
+</header>
+<main>
+  <div class="card">
+    <h2 id="title"></h2>
+    <p class="desc" id="desc"></p>
+    <div class="meta">
+      <span>入力: <b id="input"></b></span>
+      <span>使えるゲート: <b id="allowed"></b></span>
+      <span>ゲート数上限: <b id="limit"></b></span>
+    </div>
+    <details><summary>ヒント</summary><p id="hint" class="desc"></p></details>
+  </div>
+
+  <div class="card">
+    <div id="palette"></div>
+    <p class="small" id="howto">ゲートを選んでマスをクリックすると配置できます。配置済みのゲートをクリックすると削除します。CNOTは「制御ビットのマス → 同じ列の標的ビットのマス」の順にクリックします。</p>
+    <div id="board"></div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <b>あなたの回路の出力(確率)</b>
+      <div id="mine"></div>
+    </div>
+    <div class="card">
+      <b>目標の出力(確率)</b>
+      <div id="target"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="actions">
+      <button class="btn primary" id="check">判定する</button>
+      <button class="btn" id="shots">1024回測定してみる</button>
+      <button class="btn" id="reset">回路をリセット</button>
+    </div>
+    <div id="msg"></div>
+    <p class="small">ビット列は Qiskit と同じく<b>右端が q0</b> です(例: <code>10</code> は q1=1, q0=0)。</p>
+  </div>
+  <div class="card">
+    <details><summary><b>📖 用語集</b>(文中の<span class="term" style="cursor:default">点線付きの単語</span>は押すと説明が出ます)</summary>
+      <dl id="glossary"></dl>
+      <p><a href="superposition_guide.html">▶ 重ね合わせと干渉の詳しい解説(なぜ H を2回かけると元に戻るのか)</a></p>
+    </details>
+  </div>
+</main>
+
+<script>
+const STAGES = [
+  { title:"1. はじめての反転", qubits:1, input:"0", allowed:["X"], limit:1,
+    target:{"1":1},
+    desc:"q0 は <code>0</code> から始まります。必ず <code>1</code> が出る回路を作りましょう。",
+    hint:"Xゲートは 0 と 1 を反転させる、古典の NOT と同じゲートです。",
+    explain:"Xゲート = 量子版 NOT。|0⟩ → |1⟩ に変わりました。" },
+  { title:"2. コイントス", qubits:1, input:"0", allowed:["H","X"], limit:1,
+    target:{"0":0.5,"1":0.5},
+    desc:"<code>0</code> と <code>1</code> が50%ずつ出る回路を作りましょう。",
+    hint:"Hゲートは重ね合わせを作ります。",
+    explain:"Hゲートで |0⟩ が (|0⟩+|1⟩)/√2 の重ね合わせになり、測定すると50%ずつになります。" },
+  { title:"3. 入力が1のコイントス", qubits:1, input:"1", allowed:["H"], limit:1,
+    target:{"0":0.5,"1":0.5},
+    desc:"今度は入力が <code>1</code> です。それでも50%ずつになるでしょうか？",
+    hint:"同じ H を置いてみましょう。",
+    explain:"H|1⟩ = (|0⟩−|1⟩)/√2。確率は同じ50%ずつですが、内部では <b>位相(符号)がマイナス</b>になっています。次のステージで効いてきます。" },
+  { title:"4. 戻ってくる重ね合わせ", qubits:1, input:"0", allowed:["H"], limit:2,
+    target:{"0":1},
+    desc:"Hゲートだけで、必ず <code>0</code> が出るようにしてください(何も置かないのは禁止、最低1個)。",
+    minGates:1,
+    hint:"H を2回続けるとどうなるでしょう？",
+    explain:"H を2回かけると元に戻ります(H·H = 何もしない)。重ね合わせは「ランダム」ではなく、干渉によって元に戻せる状態なのです。" },
+  { title:"5. Xを使わずに反転", qubits:1, input:"0", allowed:["H","Z"], limit:3,
+    target:{"1":1},
+    desc:"X を使わずに、必ず <code>1</code> が出る回路を作りましょう。",
+    hint:"Z は |1⟩ の符号を反転させるゲート。H で挟むと…？",
+    explain:"H → Z → H は X と同じ働きをします。Zで付けた位相(符号)の違いが、2回目のHで干渉して 1 に集まるからです。" },
+  { title:"6. コピー", qubits:2, input:"01", allowed:["CNOT"], limit:1,
+    target:{"11":1},
+    desc:"入力は q0=1, q1=0(<code>01</code>)です。q0 の値を q1 にコピーして <code>11</code> にしましょう。",
+    hint:"CNOT は制御ビットが 1 のときだけ標的ビットを反転します。",
+    explain:"CNOT(制御 q0 → 標的 q1)。q0 が 1 なので q1 が反転して 11 になりました。" },
+  { title:"7. ベル状態", qubits:2, input:"00", allowed:["H","CNOT"], limit:2,
+    target:{"00":0.5,"11":0.5},
+    desc:"<code>00</code> と <code>11</code> だけが50%ずつ出る、もつれた状態を作りましょう。",
+    hint:"ステージ2のコイントスと、ステージ6のコピーを組み合わせます。",
+    explain:"H で q0 を重ね合わせ、CNOT で q1 に「コピー」。2つの分岐 00 と 11 だけが残る、量子もつれ(ベル状態)です。" },
+  { title:"8. いつも逆", qubits:2, input:"00", allowed:["H","X","CNOT"], limit:3,
+    target:{"01":0.5,"10":0.5},
+    desc:"2つの量子ビットが<b>必ず逆の値</b>になるようにしてください(<code>01</code> と <code>10</code> が50%ずつ)。",
+    hint:"ベル状態を作ってから、片方だけ反転します。",
+    explain:"ベル状態 + X で、相関が「同じ」から「逆」に変わりました。もつれは保たれています。" },
+  { title:"9. 入れ替え(SWAP)", qubits:2, input:"01", allowed:["CNOT"], limit:3,
+    target:{"10":1},
+    mapAll:s => s.split("").reverse().join(""),
+    desc:"入力 <code>01</code>(q0=1, q1=0)の値を入れ替えて <code>10</code> にしましょう。ただし<b>どんな入力でも</b>(<code>00</code>・<code>01</code>・<code>10</code>・<code>11</code>)2つの値が入れ替わる回路にしてください。使えるのは CNOT だけです。",
+    hint:"CNOT を向きを交互に変えて3回。",
+    explain:"CNOT(0→1)、CNOT(1→0)、CNOT(0→1) の3つで SWAP になります。XORスワップと同じ発想です。" },
+  { title:"10. 3人のもつれ(GHZ)", qubits:3, input:"000", allowed:["H","CNOT"], limit:3,
+    target:{"000":0.5,"111":0.5},
+    desc:"3つの量子ビットが全部同じ値になるよう、<code>000</code> と <code>111</code> を50%ずつ出しましょう。",
+    hint:"ベル状態を作ったあと、CNOT をもう1つつなげます。",
+    explain:"CNOT をリレーのようにつなぐと、もつれが3量子ビットに広がります(GHZ状態)。" },
+  { title:"11. 全部均等", qubits:3, input:"000", allowed:["H","X","CNOT"], limit:3,
+    target:Object.fromEntries(["000","001","010","011","100","101","110","111"].map(k=>[k,0.125])),
+    desc:"8通りの結果すべてが同じ確率(12.5%)で出るようにしましょう。",
+    hint:"それぞれの量子ビットに独立なコイントスを。",
+    explain:"3つすべてに H。3量子ビットで 2³ = 8 通りを同時に重ね合わせられます。これが量子並列性の入り口です。" },
+  { title:"12. 片方だけもつれる", qubits:3, input:"100", allowed:["H","X","CNOT"], limit:2,
+    target:{"100":0.5,"111":0.5},
+    desc:"入力は q2=1(<code>100</code>)。q2 は 1 のままで、q0 と q1 だけがベル状態になるようにしましょう。",
+    hint:"入力をよく見て。q2 は何もしなくても 1 です。",
+    explain:"必要な量子ビットだけを操作すればOK。q2 は 1 のまま、q0 と q1 がもつれています。" },
+];
+
+const COLS = 6;
+const GLOSSARY = {
+  "量子ビット": "0 と 1 を同時に重ね合わせて持てる、量子コンピュータの情報の最小単位。|0⟩、|1⟩ のように書きます。",
+  "重ね合わせ": "量子ビットが 0 と 1 の両方の状態を同時に持っていること。測定すると確率的にどちらか一方に決まります。",
+  "測定": "量子ビットの状態を読み出す操作。重ね合わせは壊れ、0 か 1 のどちらかに確定します。",
+  "位相": "重ね合わせの各成分に付く「向き」(ここでは + / − の符号)。測定確率には直接現れませんが、干渉の結果を左右します。",
+  "干渉": "位相の同じ成分は強め合い、逆の成分は打ち消し合う現象。量子アルゴリズムで正解の確率を高める仕組みです。",
+  "量子もつれ": "複数の量子ビットが切り離せない相関を持つ状態。片方を測定すると、もう片方の結果も即座に決まります。",
+  "もつれ": "「量子もつれ」の略。複数の量子ビットが互いに独立に記述できない相関を持つ状態。",
+  "ベル状態": "2量子ビットの最も基本的なもつれ状態。例: (|00⟩+|11⟩)/√2 は 00 と 11 が50%ずつ出て、2つの結果は必ず一致します。H と CNOT で作れます。",
+  "GHZ状態": "ベル状態を3量子ビット以上に広げたもつれ状態。例: (|000⟩+|111⟩)/√2。全員が必ず同じ値になります。",
+  "量子並列性": "n 量子ビットで 2ⁿ 通りの状態を同時に重ね合わせて扱えること。干渉と組み合わせて初めて計算に役立ちます。",
+  "CNOT": "制御NOTゲート。制御ビットが 1 のときだけ標的ビットを反転します。もつれを作る基本ゲートです。",
+  "SWAP": "2つの量子ビットの状態を入れ替える操作。CNOT 3つで実現できます。",
+};
+const TERM_RE = new RegExp(Object.keys(GLOSSARY).sort((a, b) => b.length - a.length).join("|"), "g");
+function termify(html) {
+  return (html || "").split(/(<[^>]+>)/).map(s =>
+    s.startsWith("<") ? s : s.replace(TERM_RE, m => `<span class="term" data-term="${m}">${m}</span>`)
+  ).join("");
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest(".term[data-term]");
+  if (!t) return;
+  const block = t.closest("p, #msg, dd") || t.parentElement;
+  const old = block.nextElementSibling;
+  if (old && old.classList.contains("term-note")) {
+    const same = old.dataset.term === t.dataset.term;
+    old.remove();
+    if (same) return;
+  }
+  const note = document.createElement("div");
+  note.className = "term-note";
+  note.dataset.term = t.dataset.term;
+  note.innerHTML = `<b>${t.dataset.term}</b>: ${GLOSSARY[t.dataset.term]}`;
+  block.after(note);
+});
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("glossary").innerHTML = Object.entries(GLOSSARY)
+    .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+});
+
+const GATE_INFO = {
+  H:{label:"H", sub:"重ね合わせ"},
+  X:{label:"X", sub:"反転"},
+  Z:{label:"Z", sub:"位相反転"},
+  CNOT:{label:"●⊕", sub:"CNOT"},
+};
+
+let stageIdx = 0;
+let circuit = [];
+let selected = null;
+let pendingCtrl = null;
+let cleared = JSON.parse(localStorage.getItem("qpuzzle-cleared") || "[]");
+
+function emptyCircuit(n) {
+  return Array.from({length:COLS}, () => Array(n).fill(null));
+}
+
+// --- state-vector simulator ---
+function simulate(stage, circ) {
+  const n = stage.qubits, N = 1 << n;
+  const {re, im} = simulateState(stage, circ);
+  const probs = {};
+  for (let i = 0; i < N; i++) probs[i.toString(2).padStart(n, "0")] = re[i]*re[i] + im[i]*im[i];
+  return probs;
+}
+
+function fmtState(stage, re, im) {
+  const n = stage.qubits, terms = [];
+  for (let i = 0; i < (1 << n); i++) {
+    const a = re[i];
+    if (Math.abs(a) < 1e-9 && Math.abs(im[i]) < 1e-9) continue;
+    const mag = Math.abs(a);
+    const coef = Math.abs(mag - 1) < 1e-9 ? "" : Math.abs(mag - Math.SQRT1_2) < 1e-9 ? "1/√2·" : mag.toFixed(3) + "·";
+    terms.push({neg: a < 0, s: `${coef}|${i.toString(2).padStart(n, "0")}⟩ <span class="small">(${(a*a*100).toFixed(1)}%)</span>`});
+  }
+  return terms.map((t, k) => (k === 0 ? (t.neg ? "−" : "") : (t.neg ? " − " : " + ")) + t.s).join("");
+}
+
+function traceHtml(stage, circ) {
+  const n = stage.qubits, rows = [];
+  let s0 = simulateState(stage, []);
+  rows.push(`<li>入力: ${fmtState(stage, s0.re, s0.im)}</li>`);
+  circ.forEach((col, c) => {
+    const names = [];
+    for (let q = 0; q < n; q++) {
+      const g = col[q];
+      if (!g) continue;
+      if (g.type === "C") names.push(`CNOT(q${q}→q${g.partner})`);
+      else if (g.type !== "T") names.push(`${g.type}(q${q})`);
+    }
+    if (!names.length) return;
+    const s = simulateState(stage, circ.slice(0, c + 1));
+    rows.push(`<li>${c + 1}列目 ${names.join(", ")} の後: ${fmtState(stage, s.re, s.im)}</li>`);
+  });
+  return `<details open class="trace"><summary>途中の状態</summary><ol style="list-style:none;padding-left:0;margin:4px 0">${rows.join("")}</ol>
+    <p class="small">ビット列は右端が q0。符号(−)は位相を表し、確率は同じでも後のゲートで結果が変わります。</p></details>`;
+}
+
+function simulateState(stage, circ) {
+  const n = stage.qubits, N = 1 << n;
+  const re = new Float64Array(N), im = new Float64Array(N);
+  re[parseInt(stage.input, 2)] = 1;
+  const s = Math.SQRT1_2;
+  const single = (k, m) => {
+    for (let i = 0; i < N; i++) {
+      if ((i >> k) & 1) continue;
+      const j = i | (1 << k);
+      const ar = re[i], ai = im[i], br = re[j], bi = im[j];
+      re[i] = m[0]*ar + m[1]*br; im[i] = m[0]*ai + m[1]*bi;
+      re[j] = m[2]*ar + m[3]*br; im[j] = m[2]*ai + m[3]*bi;
+    }
+  };
+  const M = { H:[s,s,s,-s], X:[0,1,1,0], Z:[1,0,0,-1] };
+  for (const col of circ) {
+    for (let q = 0; q < n; q++) {
+      const g = col[q];
+      if (!g) continue;
+      if (M[g.type]) single(q, M[g.type]);
+      else if (g.type === "C") {
+        const t = g.partner;
+        for (let i = 0; i < N; i++) {
+          if (((i >> q) & 1) && !((i >> t) & 1)) {
+            const j = i | (1 << t);
+            [re[i], re[j]] = [re[j], re[i]];
+            [im[i], im[j]] = [im[j], im[i]];
+          }
+        }
+      }
+    }
+  }
+  return {re, im};
+}
+
+function gateCount() {
+  let c = 0;
+  for (const col of circuit) for (const g of col) if (g && g.type !== "T") c++;
+  return c;
+}
+
+// --- rendering ---
+function renderStageList() {
+  const el = document.getElementById("stageList");
+  el.innerHTML = "";
+  STAGES.forEach((_, i) => {
+    const b = document.createElement("button");
+    b.textContent = i + 1;
+    if (cleared.includes(i)) b.classList.add("clear");
+    if (i === stageIdx) b.classList.add("cur");
+    b.onclick = () => loadStage(i);
+    el.appendChild(b);
+  });
+}
+
+function renderPalette() {
+  const st = STAGES[stageIdx];
+  const el = document.getElementById("palette");
+  el.innerHTML = "";
+  for (const key of ["H","X","Z","CNOT"]) {
+    const b = document.createElement("button");
+    b.className = "gate-btn" + (selected === key ? " sel" : "");
+    b.innerHTML = `${GATE_INFO[key].label}<small>${GATE_INFO[key].sub}</small>`;
+    b.disabled = !st.allowed.includes(key);
+    b.onclick = () => { selected = key; pendingCtrl = null; renderPalette(); renderBoard(); };
+    el.appendChild(b);
+  }
+  const cnt = document.createElement("span");
+  cnt.className = "small";
+  cnt.textContent = `使用ゲート数: ${gateCount()} / ${st.limit}`;
+  el.appendChild(cnt);
+}
+
+function renderBoard() {
+  const st = STAGES[stageIdx];
+  const n = st.qubits;
+  const tbl = document.createElement("table");
+  tbl.className = "circ";
+  // Qiskit の回路図と同じく q0 を一番上にする
+  for (let q = 0; q < n; q++) {
+    const tr = document.createElement("tr");
+    const lab = document.createElement("td");
+    lab.className = "label";
+    lab.innerHTML = `q${q} = |${st.input[n - 1 - q]}⟩`;
+    tr.appendChild(lab);
+    for (let c = 0; c < COLS; c++) {
+      const td = document.createElement("td");
+      td.className = "cell";
+      if (pendingCtrl && pendingCtrl.c === c && pendingCtrl.q === q) td.classList.add("pending");
+      const g = circuit[c][q];
+      if (g) {
+        if (g.type === "C") td.innerHTML = `<span class="ctrl"></span>`;
+        else if (g.type === "T") td.innerHTML = `<span class="targ">+</span>`;
+        else td.innerHTML = `<span class="g ${g.type}">${g.type}</span>`;
+        // CNOT の縦線
+        if (g.type === "C" || g.type === "T") {
+          const lo = Math.min(q, g.partner), hi = Math.max(q, g.partner);
+          const line = document.createElement("div");
+          line.className = "vline";
+          if (q === lo) { line.style.top = "50%"; line.style.bottom = "0"; }
+          else { line.style.top = "0"; line.style.bottom = "50%"; }
+          td.appendChild(line);
+        }
+      } else {
+        // 制御〜標的の間を通過する縦線
+        for (let p = 0; p < n; p++) {
+          const h = circuit[c][p];
+          if (h && h.type === "C") {
+            const lo = Math.min(p, h.partner), hi = Math.max(p, h.partner);
+            if (q > lo && q < hi) {
+              const line = document.createElement("div");
+              line.className = "vline"; line.style.top = "0"; line.style.bottom = "0";
+              td.appendChild(line);
+            }
+          }
+        }
+      }
+      td.onclick = () => onCell(c, q);
+      tr.appendChild(td);
+    }
+    const out = document.createElement("td");
+    out.className = "label";
+    out.innerHTML = "→ 測定";
+    tr.appendChild(out);
+    tbl.appendChild(tr);
+  }
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  board.appendChild(tbl);
+}
+
+function bars(probs, isTarget) {
+  return Object.keys(probs).sort().map(k => {
+    const p = probs[k];
+    return `<div class="bar-row"><span class="k">${k}</span>
+      <div class="bar-track"><div class="bar-fill ${isTarget ? "tgt" : ""}" style="width:${(p*100).toFixed(1)}%"></div></div>
+      <span class="v">${(p*100).toFixed(1)}%</span></div>`;
+  }).join("");
+}
+
+function fullTarget(st) {
+  const t = {};
+  for (let i = 0; i < (1 << st.qubits); i++) {
+    const k = i.toString(2).padStart(st.qubits, "0");
+    t[k] = st.target[k] || 0;
+  }
+  return t;
+}
+
+function renderOutputs() {
+  const st = STAGES[stageIdx];
+  document.getElementById("mine").innerHTML = bars(simulate(st, circuit), false);
+  document.getElementById("target").innerHTML = bars(fullTarget(st), true);
+}
+
+function renderAll() {
+  renderStageList(); renderPalette(); renderBoard(); renderOutputs();
+}
+
+function showMsg(cls, html) {
+  const m = document.getElementById("msg");
+  m.className = cls; m.innerHTML = html;
+}
+
+// --- interactions ---
+function removeAt(c, q) {
+  const g = circuit[c][q];
+  if (!g) return;
+  if (g.type === "C" || g.type === "T") circuit[c][g.partner] = null;
+  circuit[c][q] = null;
+}
+
+function onCell(c, q) {
+  const st = STAGES[stageIdx];
+  showMsg("", "");
+  if (circuit[c][q] && !pendingCtrl) { removeAt(c, q); renderAll(); return; }
+  if (!selected) { showMsg("info", "先に上のボタンからゲートを選んでください。"); return; }
+  if (selected === "CNOT") {
+    if (!pendingCtrl) {
+      if (gateCount() >= st.limit) { showMsg("ng", `ゲート数の上限(${st.limit})に達しています。`); return; }
+      pendingCtrl = {c, q};
+      showMsg("info", `制御ビット q${q} を選びました。同じ列で標的ビットのマスをクリックしてください。`);
+      renderBoard(); return;
+    }
+    if (pendingCtrl.c !== c || pendingCtrl.q === q) {
+      pendingCtrl = null; showMsg("info", "CNOTの配置をキャンセルしました。(標的は同じ列の別の量子ビットを選びます)");
+      renderBoard(); return;
+    }
+    removeAt(c, pendingCtrl.q); removeAt(c, q);
+    circuit[c][pendingCtrl.q] = {type:"C", partner:q};
+    circuit[c][q] = {type:"T", partner:pendingCtrl.q};
+    pendingCtrl = null; renderAll(); return;
+  }
+  if (gateCount() >= st.limit) { showMsg("ng", `ゲート数の上限(${st.limit})に達しています。`); return; }
+  circuit[c][q] = {type:selected};
+  renderAll();
+}
+
+function check() {
+  const st = STAGES[stageIdx];
+  const mine = simulate(st, circuit), tgt = fullTarget(st);
+  const ok = Object.keys(tgt).every(k => Math.abs(mine[k] - tgt[k]) < 1e-6);
+  const badInputs = st.mapAll ? Object.keys(tgt).filter(inp => {
+    const out = simulate({...st, input:inp}, circuit)[st.mapAll(inp)];
+    return Math.abs(out - 1) >= 1e-6;
+  }) : [];
+  if (st.minGates && gateCount() < st.minGates) {
+    showMsg("ng", `ゲートを最低 ${st.minGates} 個使ってください。`); return;
+  }
+  if (ok && badInputs.length) {
+    showMsg("ng", `<b>❌ この入力では正しいですが、他の入力では入れ替わりません。</b><br>入れ替えにならない入力: ${badInputs.map(k => `<code>${k}</code>`).join(" ")}<br>どんな入力でも2つの値が入れ替わる回路を作ってください。`); return;
+  }
+  const trace = gateCount() >= 2 ? traceHtml(st, circuit) : "";
+  if (ok) {
+    if (!cleared.includes(stageIdx)) { cleared.push(stageIdx); localStorage.setItem("qpuzzle-cleared", JSON.stringify(cleared)); }
+    const allDone = cleared.length >= STAGES.length;
+    const toSummary = allDone
+      ? `<div class="actions"><a class="btn primary" href="algorithms_summary.html" style="text-decoration:none">🎉 全クリア！量子アルゴリズムのまとめを見る ▶</a></div>`
+      : "";
+    const next = stageIdx + 1 < STAGES.length
+      ? `<div class="actions"><button class="btn primary" onclick="loadStage(${stageIdx + 1})">次のステージへ ▶</button></div>`
+      : `<p><b>🎉 全ステージクリア！</b></p>`;
+    showMsg("ok", `<b>✅ クリア！</b><br>${termify(st.explain)}${trace}${next}${toSummary}`);
+    renderStageList();
+  } else {
+    const diff = Object.keys(tgt).filter(k => Math.abs(mine[k] - tgt[k]) >= 1e-6);
+    showMsg("ng", `<b>❌ まだ目標と違います。</b><br>確率が合っていない結果: ${diff.map(k => `<code>${k}</code>`).join(" ")}${trace}`);
+  }
+}
+
+function sampleShots() {
+  const st = STAGES[stageIdx];
+  const probs = simulate(st, circuit);
+  const keys = Object.keys(probs).sort();
+  const counts = Object.fromEntries(keys.map(k => [k, 0]));
+  for (let i = 0; i < 1024; i++) {
+    let r = Math.random(), acc = 0;
+    for (const k of keys) { acc += probs[k]; if (r < acc) { counts[k]++; break; } }
+  }
+  const nonzero = Object.fromEntries(Object.entries(counts).filter(([, v]) => v > 0));
+  showMsg("info", `<b>1024回測定した結果:</b> <code>${JSON.stringify(nonzero)}</code><br><span class="small">実機と同じく、測定するたびに少しずつばらつきます。</span>`);
+}
+
+function loadStage(i) {
+  stageIdx = i;
+  document.querySelectorAll(".term-note").forEach(n => n.remove());
+  const st = STAGES[i];
+  circuit = emptyCircuit(st.qubits);
+  selected = st.allowed[0];
+  pendingCtrl = null;
+  document.getElementById("title").textContent = st.title;
+  document.getElementById("desc").innerHTML = termify(st.desc);
+  document.getElementById("input").textContent = st.input;
+  document.getElementById("allowed").textContent = st.allowed.join(", ");
+  document.getElementById("limit").textContent = st.limit;
+  document.getElementById("hint").innerHTML = termify(st.hint);
+  document.querySelector("details").open = false;
+  showMsg("", "");
+  renderAll();
+}
+
+document.getElementById("check").onclick = check;
+document.getElementById("shots").onclick = sampleShots;
+document.getElementById("reset").onclick = () => { circuit = emptyCircuit(STAGES[stageIdx].qubits); pendingCtrl = null; showMsg("", ""); renderAll(); };
+
+loadStage(0);
+</script>
+</body>
+</html>
